@@ -46,13 +46,27 @@ if ([...LINE].length < 110 || [...LINE].length > 200) {
 if (LINE.includes('\n') || LINE.trim().length === 0) {
   throw new Error('entry line must be a single non-blank line');
 }
+// No control characters and no leading/trailing whitespace: the line is
+// read aloud as-is, so invisible characters must never slip into it.
+if (/[\u0000-\u001F\u007F]/.test(LINE) || LINE !== LINE.trim()) {
+  throw new Error('entry line must not contain control characters or surrounding whitespace');
+}
 
 mkdirSync(out, { recursive: true });
 writeFileSync(`${out}/entry.txt`, LINE, 'utf8');
 
 // Read-back verification: the file on disk must be byte-identical to
 // the line, so a silent short write can never pass as a good entry.
+// Also verify the byte length matches the code-point count (plain ASCII
+// line: any mismatch means an encoding surprise) and that the file has
+// no trailing newline.
 const written = readFileSync(`${out}/entry.txt`, 'utf8');
 if (written !== LINE) {
   throw new Error('entry.txt read-back does not match the winning line');
+}
+if (Buffer.byteLength(written, 'utf8') !== [...LINE].length) {
+  throw new Error('entry.txt byte length does not match the line');
+}
+if (written.endsWith('\n')) {
+  throw new Error('entry.txt must not end with a newline');
 }
